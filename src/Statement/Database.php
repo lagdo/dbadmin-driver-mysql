@@ -32,8 +32,12 @@ class Database extends AbstractDatabase
         }
 
         $this->_statement()->setUtf8mb4($create);
+        if (($charset = $this->_statement()->getCharsetQuery()) !== '') {
+            $charset = "\n{$charset};\n\n";
+        }
+
         $drop = $style !== 'DROP+CREATE' ? '' : "DROP DATABASE IF EXISTS $database;\n";
-        return "{$drop}{$create};\n";
+        return "{$charset}{$drop}{$create};\n";
     }
 
     /**
@@ -67,9 +71,9 @@ class Database extends AbstractDatabase
      */
     public function getDropViewsQueries(array $views): array
     {
+        $escape = $this->_statement()->escapeTableName(...);
         return [
-            'DROP VIEW ' . implode(', ',
-                array_map($this->_statement()->escapeTableName(...), $views)),
+            'DROP VIEW ' . implode(', ', array_map($escape, $views)),
         ];
     }
 
@@ -78,9 +82,9 @@ class Database extends AbstractDatabase
      */
     public function getDropTablesQueries(array $tables): array
     {
+        $escape = $this->_statement()->escapeTableName(...);
         return [
-            'DROP TABLE ' . implode(', ',
-                array_map($this->_statement()->escapeTableName(...), $tables)),
+            'DROP TABLE ' . implode(', ', array_map($escape, $tables)),
         ];
     }
 
@@ -120,6 +124,7 @@ class Database extends AbstractDatabase
                 $indexType .= ' ' . $this->_statement()->escapeId($index->name);
             }
             $columns = implode(', ', $index->columns);
+
             return "ADD $indexType ($columns)";
         }, $alter);
         $clauses = [...$dropClauses, ...$alterClauses];
@@ -147,14 +152,12 @@ class Database extends AbstractDatabase
     {
         $tableName = $this->_engine()->quote(addcslashes($table, "%_\\"));
         $triggers = $this->_engine()->rows("SHOW TRIGGERS LIKE $tableName");
-        $queries = array_map(function(array $row) {
+        return implode('', array_map(function(array $row) {
             $trigger = $this->_statement()->escapeId($row['Trigger']);
             $triggerTable = $this->_statement()->escapeTableName($row['Table']);
-            return "
-CREATE TRIGGER $trigger {$row['Timing']} {$row['Event']} ON $triggerTable FOR EACH ROW
-{$row['Statement']}";
-        }, $triggers);
 
-        return implode(";;\n", $queries);
+            return "\nCREATE TRIGGER $trigger {$row['Timing']} {$row['Event']} " .
+                "ON $triggerTable FOR EACH ROW\n{$row['Statement']};;\n";
+        }, $triggers));
     }
 }
