@@ -24,8 +24,9 @@ class QueryResult implements QueryResultInterface
 
     /**
      * @param mysqli_result|bool $result
+     * @param bool $unbuffered
      */
-    public function __construct(mysqli_result|bool $result)
+    public function __construct(mysqli_result|bool $result, private bool $unbuffered = false)
     {
         $isBool = is_bool($result);
         $this->hasError = $isBool ? !$result : false;
@@ -55,7 +56,7 @@ class QueryResult implements QueryResultInterface
      */
     public function rowCount(): int
     {
-        return $this->result?->num_rows ?? 0;
+        return $this->unbuffered ? 0 : $this->result?->num_rows ?? 0;
     }
 
     /**

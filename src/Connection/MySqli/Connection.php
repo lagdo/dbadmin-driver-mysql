@@ -111,8 +111,9 @@ class Connection extends AbstractConnection
      */
     public function executeQuery(string $query, bool $unbuffered = false): QueryResultInterface
     {
-        $result = $this->client->query($query, $unbuffered);
-        return new QueryResult($result);
+        $resultMode = $unbuffered ? MYSQLI_USE_RESULT : MYSQLI_STORE_RESULT;
+        $result = $this->client->query($query, $resultMode);
+        return new QueryResult($result, $unbuffered);
     }
 
     /**
